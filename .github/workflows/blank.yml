@@ -1,5 +1,6 @@
 
-name: NOVA VECTOR - Milestone 2 APK Build
+
+name: NOVA VECTOR - Automatic APK Build
 
 on:
   workflow_dispatch:
@@ -33,21 +34,69 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install Android SDK Packages
+      - name: Install Android SDK
         run: |
           sdkmanager --install \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
 
-      - name: Verify Project Structure
+      - name: Create Android App Module
         run: |
-          test -f settings.gradle
-          test -f build.gradle
-          test -f app/build.gradle
-          test -f app/src/main/AndroidManifest.xml
+          mkdir -p app/src/main/java
 
-      - name: Build Debug APK
+          if [ -f AndroidManifest.xml ]; then
+            cp AndroidManifest.xml app/src/main/AndroidManifest.xml
+          else
+            echo "AndroidManifest.xml missing"
+            exit 1
+          fi
+
+          find . -maxdepth 1 -name "*.java" \
+            -exec cp {} app/src/main/java/ \;
+
+          if ! find app/src/main/java -name "*.java" | grep -q .; then
+            echo "No Java source files found"
+            exit 1
+          fi
+
+          if [ -d res ]; then
+            mkdir -p app/src/main/res
+            cp -r res/. app/src/main/res/
+          fi
+
+          if [ -d assets ]; then
+            mkdir -p app/src/main/assets
+            cp -r assets/. app/src/main/assets/
+          fi
+
+      - name: Generate App Gradle Configuration
+        run: |
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.nova.vector'
+              compileSdk 35
+
+              defaultConfig {
+                  applicationId 'com.nova.vector'
+                  minSdk 23
+                  targetSdk 35
+                  versionCode 2
+                  versionName '2.0'
+              }
+
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          EOF
+
+      - name: Build NOVA VECTOR APK
         run: gradle :app:assembleDebug --stacktrace
 
       - name: Upload APK
