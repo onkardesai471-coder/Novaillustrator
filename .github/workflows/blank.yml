@@ -52,8 +52,9 @@ jobs:
             exit 1
           fi
 
-          find . -maxdepth 1 -name "*.java" \
-            -exec cp {} app/src/main/java/ \;
+          find . -maxdepth 1 -type f -name "*.java" \
+  ! -name "*Test.java" \
+  -exec cp {} app/src/main/java/ \;
 
           if ! find app/src/main/java -name "*.java" | grep -q .; then
             echo "No Java source files found"
